@@ -78,9 +78,13 @@ in `data/raw/`.
 | Run the API | `uvicorn app.main:app --host 0.0.0.0 --port 8000` | Serves `/health` and `/predict`. |
 | Build the container | `docker build -t mp308-api:1.0 .` | Builds the required API image. |
 
-MLflow uses the SQLite tracking database `mlflow.db`. The database contains
-the recorded runs and registered model versions; the `champion` alias points
-to the model selected by the promotion rule.
+MLflow stores the run metadata, registry versions, and `champion` alias in
+`mlflow.db`. The registered model artifacts are stored locally under
+`mlruns/`. To reproduce training in a fresh clone, move the committed
+`mlflow.db` aside as a backup, then run the training, monitoring, and
+prediction commands in that order. The API and holdout command use the
+exported champion in `models/model.joblib`. They can run from a fresh clone
+with the pinned dependencies and the committed model.
 
 ## Data problems found in `train.csv`
 
@@ -106,9 +110,13 @@ The checks are implemented in `src/warehouse_mlops/data_quality.py`.
 
 ## Monitoring results
 
-The monitoring code compares cleaned train and later data with 10-bin PSI,
-measures v1 MAE by shift, and evaluates v2 on the last 30% of later data. The
-promotion rule requires v2 MAE to be at least 10% lower on that check set.
+The monitoring code measures PSI for the six numeric features using training
+deciles as shared bin boundaries. It merges tied boundaries, includes values
+beyond the original range, and excludes missing values feature by feature.
+It measures v1 MAE by shift on all later orders and evaluates both models on
+the last 90 later orders by date. Orders on the same date retain their CSV
+order. v2 trains on the cleaned training set and the first 210 later orders.
+Promotion requires at least a 10% reduction in MAE on the 90-order check set.
 The computed values and decision are recorded in `reports/findings.yaml`.
 ## Stage 3 — Service and deployment
 
