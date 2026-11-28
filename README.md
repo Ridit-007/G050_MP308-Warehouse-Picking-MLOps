@@ -108,7 +108,7 @@ The checks are implemented in `src/warehouse_mlops/data_quality.py`.
 45 kg and negative picker experience with HTTP 422. `GET /health` returns
 `{"status": "ok"}`. Each prediction emits one JSON log line to stdout.
 
-## Monitoring results
+## Stage 4 — Monitoring and retraining
 
 The monitoring code measures PSI for the six numeric features using training
 deciles as shared bin boundaries. It merges tied boundaries, includes values
@@ -117,7 +117,30 @@ It measures v1 MAE by shift on all later orders and evaluates both models on
 the last 90 later orders by date. Orders on the same date retain their CSV
 order. v2 trains on the cleaned training set and the first 210 later orders.
 Promotion requires at least a 10% reduction in MAE on the 90-order check set.
-The computed values and decision are recorded in `reports/findings.yaml`.
+
+| Numeric feature | PSI |
+|---|---:|
+| `items_in_order` | 0.0740 |
+| `aisle_distance_m` | 0.0468 |
+| `picker_exp_months` | 0.0515 |
+| `shelf_height_m` | 0.0508 |
+| `shift_hour` | 0.0970 |
+| **`order_weight_kg`** | **5.6087** |
+
+| Shift | v1 MAE on all later orders (seconds) |
+|---|---:|
+| **Morning** | **123.80** |
+| Evening | 25.82 |
+| Night | 24.65 |
+
+On the 90-order check set, v1 MAE was **38.25 seconds** and v2 MAE was
+**22.21 seconds**. The **41.9% reduction** met the promotion threshold, so
+MLflow points `@champion` to version 2. The exported champion generated
+predictions for all **250** holdout records.
+
+See the [full findings](reports/findings.yaml) and
+[holdout predictions](predictions/holdout_predictions.csv).
+
 ## Stage 3 — Service and deployment
 
 - **API:** `app/main.py` provides `GET /health` and `POST /predict`.
@@ -126,4 +149,4 @@ The computed values and decision are recorded in `reports/findings.yaml`.
 - **Docker:** The Dockerfile builds the `mp308-api:1.0` image and serves the API on port 8000.
 - **CI:** `.github/workflows/ci.yml` runs the pytest suite on pushes. Check the repository’s Actions tab for the latest run.
 - **Kubernetes:** `mp308-api` runs four replicas; `mp308-svc` exposes port 80 and forwards to port 8000. Readiness and liveness probes use `/health`.
-- **Tests:** The local pytest run passed all nine tests.
+- **Tests.** The full suite passed all 12 tests, including API validation and PSI boundary checks.
