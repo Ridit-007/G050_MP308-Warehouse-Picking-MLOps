@@ -57,3 +57,8 @@ def test_negative_experience_is_rejected():
 def test_missing_field_is_rejected():
     payload = {k: v for k, v in VALID_PAYLOAD.items() if k != "zone_type"}
     assert _client().post("/predict", json=payload).status_code == 422
+
+
+def test_unexpected_field_is_rejected():
+    payload = {**VALID_PAYLOAD, "unexpected_field": "not_allowed"}
+    assert _client().post("/predict", json=payload).status_code == 422
